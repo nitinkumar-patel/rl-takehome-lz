@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRPO-Lite — Technical Review</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/toml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/bash.min.js"></script>
+<style>
+  :root { color-scheme: dark; }
+  html { scroll-behavior: smooth; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
+  /* Bump code readability for screen-share compression */
+  pre code.hljs { font-size: 17px !important; line-height: 1.65 !important; padding: 1.25rem !important; border-radius: 0.75rem; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .navlink { transition: all 0.15s ease; }
+  .navlink.active { background-color: rgba(255,255,255,0.08); border-left-color: var(--accent, #38bdf8); color: white; }
+  .navlink:not(.active) { border-left-color: transparent; }
+  .stat-card { background: linear-gradient(145deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.08); }
+  .section-card { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); }
+  .code-label { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: #0f172a; }
+  ::-webkit-scrollbar-thumb { background: #334155; border-radius: 5px; }
+  .badge-done { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(52,211,153,0.3); }
+  .prose-lg p, .prose-lg li { font-size: 1.15rem; line-height: 1.75; }
+</style>
+</head>
+<body class="bg-slate-950 text-slate-100 text-lg">
+
+<div class="flex min-h-screen">
+
+  <!-- Sidebar -->
+  <aside class="w-72 shrink-0 bg-slate-900/80 border-r border-slate-800 fixed h-screen overflow-y-auto">
+    <div class="p-6 border-b border-slate-800">
+      <h1 class="text-xl font-bold text-white leading-tight">GRPO-Lite</h1>
+      <p class="text-sm text-slate-400 mt-1">Technical Review Walkthrough</p>
+    </div>
+    <nav class="py-4">
+      <button data-tab="overview" class="navlink active w-full text-left px-6 py-3.5 border-l-4 flex items-center gap-3 text-base font-medium text-slate-300 hover:text-white hover:bg-white/5" style="--accent:#94a3b8">
+        <span class="text-xl">🗂️</span> Overview
+      </button>
+      <button data-tab="task1" class="navlink w-full text-left px-6 py-3.5 border-l-4 flex items-center gap-3 text-base font-medium text-slate-300 hover:text-white hover:bg-white/5" style="--accent:#38bdf8">
+        <span class="text-xl">⚙️</span> Task 1 — Environment
+      </button>
+      <button data-tab="task2" class="navlink w-full text-left px-6 py-3.5 border-l-4 flex items-center gap-3 text-base font-medium text-slate-300 hover:text-white hover:bg-white/5" style="--accent:#34d399">
+        <span class="text-xl">🧮</span> Task 2 — GRPO Loss
+      </button>
+      <button data-tab="task3" class="navlink w-full text-left px-6 py-3.5 border-l-4 flex items-center gap-3 text-base font-medium text-slate-300 hover:text-white hover:bg-white/5" style="--accent:#a78bfa">
+        <span class="text-xl">📈</span> Task 3 — Scaling Laws
+      </button>
+      <button data-tab="task4" class="navlink w-full text-left px-6 py-3.5 border-l-4 flex items-center gap-3 text-base font-medium text-slate-300 hover:text-white hover:bg-white/5" style="--accent:#fbbf24">
+        <span class="text-xl">⚖️</span> Task 4 — RL vs SFT
+      </button>
+      <button data-tab="task5" class="navlink w-full text-left px-6 py-3.5 border-l-4 flex items-center gap-3 text-base font-medium text-slate-300 hover:text-white hover:bg-white/5" style="--accent:#fb7185">
+        <span class="text-xl">✍️</span> Task 5 — LLM Judge
+      </button>
+    </nav>
+    <div class="p-6 mt-4 border-t border-slate-800 text-sm text-slate-500 space-y-2">
+      <p class="font-semibold text-slate-400">Repo docs referenced live</p>
+      <p>ENGINEERING_LOG.md</p>
+      <p>scaling_analysis.md · rl_vs_sft_analysis.md · rl_judge_analysis.md</p>
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main class="ml-72 flex-1 px-12 py-10 max-w-6xl">
+
+    <!-- ============ OVERVIEW ============ -->
+    <section id="overview" class="tab-panel active">
+      <div class="mb-10">
+        <h1 class="text-5xl font-extrabold text-white mb-3">GRPO-Lite: RLHF From Scratch</h1>
+        <p class="text-2xl text-slate-400">A self-contained GRPO training framework — built, debugged, scaled, and analyzed across 5 tasks.</p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-5 mb-10">
+        <div class="stat-card rounded-xl p-6">
+          <div class="text-4xl font-extrabold text-emerald-400">5 / 5</div>
+          <div class="text-slate-400 mt-1">Tasks completed, including 2 optional stretch goals</div>
+        </div>
+        <div class="stat-card rounded-xl p-6">
+          <div class="text-4xl font-extrabold text-sky-400">3</div>
+          <div class="text-slate-400 mt-1">Model sizes trained end-to-end (0.5B / 1.5B / 7B)</div>
+        </div>
+        <div class="stat-card rounded-xl p-6">
+          <div class="text-4xl font-extrabold text-rose-400">92.9%</div>
+          <div class="text-slate-400 mt-1">Peak GSM8K accuracy achieved (Qwen2-7B, GRPO)</div>
+        </div>
+      </div>
+
+      <div class="section-card rounded-xl p-8 mb-10">
+        <h2 class="text-2xl font-bold text-white mb-5">Task Summary</h2>
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-700 text-slate-400 text-base">
+              <th class="py-3 pr-4">Task</th>
+              <th class="py-3 pr-4">Status</th>
+              <th class="py-3">Headline Result</th>
+            </tr>
+          </thead>
+          <tbody class="text-base">
+            <tr class="border-b border-slate-800">
+              <td class="py-4 pr-4 font-semibold text-sky-400">1 — Environment &amp; Bug Fixes</td>
+              <td class="py-4 pr-4"><span class="badge-done px-3 py-1 rounded-full text-sm font-medium">Done</span></td>
+              <td class="py-4 text-slate-300"><code class="code-label text-sm bg-slate-800 px-1.5 py-0.5 rounded">uv</code> migration verified on real H100 hardware; 3 real reward/parsing bugs found and fixed</td>
+            </tr>
+            <tr class="border-b border-slate-800">
+              <td class="py-4 pr-4 font-semibold text-emerald-400">2 — GRPO Loss &amp; Training</td>
+              <td class="py-4 pr-4"><span class="badge-done px-3 py-1 rounded-full text-sm font-medium">Done</span></td>
+              <td class="py-4 text-slate-300">Model learns cleanly: 1.7% → 38.5% accuracy; 1 real dtype bug caught by a smoke test</td>
+            </tr>
+            <tr class="border-b border-slate-800">
+              <td class="py-4 pr-4 font-semibold text-purple-400">3 — Scaling Laws</td>
+              <td class="py-4 pr-4"><span class="badge-done px-3 py-1 rounded-full text-sm font-medium">Done</span></td>
+              <td class="py-4 text-slate-300">1.5B peaks higher then <em>degrades</em> with continued training; 7B (4×H100 DDP stretch) breaks that pattern but is the least cost-efficient</td>
+            </tr>
+            <tr class="border-b border-slate-800">
+              <td class="py-4 pr-4 font-semibold text-amber-400">4 — RL vs. SFT</td>
+              <td class="py-4 pr-4"><span class="badge-done px-3 py-1 rounded-full text-sm font-medium">Done</span></td>
+              <td class="py-4 text-slate-300">SFT's <em>worst</em> result beat GRPO's <em>best</em> result at 0.5B scale — contradicts the spec's own expectation</td>
+            </tr>
+            <tr>
+              <td class="py-4 pr-4 font-semibold text-rose-400">5 — LLM-as-a-Judge</td>
+              <td class="py-4 pr-4"><span class="badge-done px-3 py-1 rounded-full text-sm font-medium">Done</span></td>
+              <td class="py-4 text-slate-300">Story quality stayed flat; the model gamed the judge via response length (+65%), not craft</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section-card rounded-xl p-8">
+        <h2 class="text-2xl font-bold text-white mb-4">How To Use This Deck</h2>
+        <p class="prose-lg text-slate-300">Use the sidebar to jump between tasks. Every task page follows the same four-section structure: <strong class="text-white">Summary</strong> (what was solved), <strong class="text-white">Key Code</strong> (the core implementation, syntax-highlighted, pulled directly from the repo), <strong class="text-white">Findings</strong> (real bugs, edge cases, and discoveries — not idealized), and <strong class="text-white">Outcomes</strong> (actual numbers and plots from real training runs on rented GPU hardware). Every claim on this page traces back to <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">ENGINEERING_LOG.md</code>.</p>
+      </div>
+    </section>
+
+    <!-- ============ TASK 1 ============ -->
+    <section id="task1" class="tab-panel">
+      <div class="flex items-center gap-4 mb-2">
+        <h1 class="text-4xl font-extrabold text-white">Task 1 — Environment Setup &amp; Bug Fixes</h1>
+        <span class="badge-done px-3 py-1 rounded-full text-sm font-medium">Done</span>
+      </div>
+      <p class="text-xl text-sky-400 font-medium mb-8">On the critical path — nothing else runs without it.</p>
+
+      <!-- Summary -->
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-4">📋 Task Summary</h2>
+        <p class="prose-lg text-slate-300">Migrated a raw <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">pip freeze</code>-style <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">requirements.txt</code> (an entire devbox's packages, including OS-level tools and unused libraries) to a proper <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">uv</code> + <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">pyproject.toml</code> setup, matched and verified a working Flash Attention 2 wheel on real H100 hardware, and fixed three real bugs in the reward/parsing pipeline that would have silently corrupted training signal.</p>
+      </div>
+
+      <!-- Code -->
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-5">💻 Key Code</h2>
+
+        <p class="text-slate-400 mb-2 font-medium">Scoping dependency resolution to the real deployment target (Linux, since this dev machine is an Intel Mac with no torch wheel):</p>
+        <p class="code-label text-sm text-slate-500 mb-1">pyproject.toml</p>
+        <pre><code class="language-toml">[tool.uv]
+environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
+
+[tool.uv.sources]
+flash-attn = { url = "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1%2Bcu12torch2.5cxx11abiFALSE-cp311-cp311-linux_x86_64.whl" }</code></pre>
+
+        <p class="text-slate-400 mt-6 mb-2 font-medium">Bug #2 — <code class="code-label text-sm bg-slate-800 px-1.5 py-0.5 rounded">_correctness_reward</code> had no penalty for wrong answers (README required "appropriate penalties"):</p>
+        <p class="code-label text-sm text-slate-500 mb-1">evaluator.py</p>
+        <pre><code class="language-python">if pred_i is not None and gt_i is not None:
+    rewards.append(2.0 if pred_i == gt_i else -1.0)   # was: 0.0
+else:
+    rewards.append(2.0 if pred_str == gt_str else -1.0)  # was: 0.0</code></pre>
+
+        <p class="text-slate-400 mt-6 mb-2 font-medium">Bug #1 — the few-shot XML example shown to the model was indented, but the strict-format regex required zero leading whitespace:</p>
+        <p class="code-label text-sm text-slate-500 mb-1">rl_datasets.py — GSM8KLoader.pre_prompt (fixed, dedented)</p>
+        <pre><code class="language-python">self.pre_prompt = """You must reply in exactly the following XML format and nothing else:
+
+&lt;reasoning&gt;
+...your reasoning...
+&lt;/reasoning&gt;
+&lt;answer&gt;
+INTEGER
+&lt;/answer&gt;
+..."""</code></pre>
+      </div>
+
+      <!-- Findings -->
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-5">🔍 Findings &amp; Challenges</h2>
+        <ul class="prose-lg text-slate-300 list-disc pl-6 space-y-3">
+          <li><strong class="text-white"><code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">requirements.txt</code> was a devbox dump, not a dependency list</strong> — grepped actual imports across every <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">.py</code> file (<code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">torch</code>, <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">transformers</code>, <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">datasets</code>, <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">tqdm</code>, <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">numpy</code>, <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">matplotlib</code>) instead of translating the freeze line-by-line — the freeze included <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">wandb</code>, <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">trl</code>, <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">tensorflow</code>, <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">jax</code>, and OS-level packages (<code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">cloud-init</code>, <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">ufw</code>) that are never imported anywhere.</li>
+          <li><strong class="text-white"><code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">uv init</code>'s default <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">requires-python</code> silently picks the newest toolchain</strong> (<code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">&gt;=3.14</code> on this machine) — would have been wrong against the pinned torch/flash-attn wheels. Caught by testing in a scratch directory first, before touching the real repo.</li>
+          <li><strong class="text-white">Flash-attn wheel matched by querying the GitHub releases API directly</strong> for the exact asset filename, not by guessing a naming pattern — <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">uv lock</code> downloaded and hashed the real 179MB wheel to confirm the URL actually resolves.</li>
+          <li><strong class="text-white">The strict-format bug (#1) was invisible from reading the reward function alone</strong> — it lived in the interaction between two files (<code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">rl_datasets.py</code>'s prompt and <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">evaluator.py</code>'s regex). A model faithfully imitating its own few-shot example would silently score 0 on strict-format even with an otherwise-perfect response. Verified with a standalone regex test before touching code.</li>
+        </ul>
+      </div>
+
+      <!-- Outcomes -->
+      <div class="section-card rounded-xl p-8">
+        <h2 class="text-2xl font-bold text-white mb-5">✅ Outcomes &amp; Verification</h2>
+        <div class="grid grid-cols-2 gap-4 mb-6">
+          <div class="bg-slate-800/50 rounded-lg p-5">
+            <p class="text-emerald-400 font-mono text-lg">torch.cuda.is_available() → True</p>
+            <p class="text-slate-400 text-sm mt-1">2.5.1+cu124, verified on real H100</p>
+          </div>
+          <div class="bg-slate-800/50 rounded-lg p-5">
+            <p class="text-emerald-400 font-mono text-lg">attn_implementation: flash_attention_2</p>
+            <p class="text-slate-400 text-sm mt-1">Confirmed active, not silently falling back to eager/sdpa</p>
+          </div>
+        </div>
+        <p class="prose-lg text-slate-300">All 3 must-fix bugs verified individually with standalone regression tests before merging (this Mac has no local GPU/torch, so verification used pure-Python reimplementations of just the relevant logic). The two "understand, don't necessarily change" items (accuracy-metric definition, xml_count_reward caps) were explicitly reviewed and documented rather than silently skipped.</p>
+      </div>
+    </section>
+
+    <!-- ============ TASK 2 ============ -->
+    <section id="task2" class="tab-panel">
+      <div class="flex items-center gap-4 mb-2">
+        <h1 class="text-4xl font-extrabold text-white">Task 2 — Implement <code class="code-label bg-slate-800 px-2 py-0.5 rounded">compute_loss</code> &amp; Train</h1>
+        <span class="badge-done px-3 py-1 rounded-full text-sm font-medium">Done</span>
+      </div>
+      <p class="text-xl text-emerald-400 font-medium mb-8">The core deliverable — a model visibly learning GSM8K via GRPO.</p>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-4">📋 Task Summary</h2>
+        <p class="prose-lg text-slate-300">Implemented the per-token, KL-regularized GRPO loss from scratch (no TRL): per-token log-probs from the policy and a frozen reference model, a Schulman-approximation KL penalty, an advantage-weighted importance-sampling objective, and length-normalized masking. Trained <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">Qwen2-0.5B-Instruct</code> for 1000 iterations end-to-end on a rented H100.</p>
+      </div>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-5">💻 Key Code</h2>
+        <p class="text-slate-400 mb-2 font-medium">The full GRPO loss — reference-model KL penalty + advantage-weighted policy objective:</p>
+        <p class="code-label text-sm text-slate-500 mb-1">main.py — compute_loss()</p>
+        <pre><code class="language-python"># Per-token log probs under the policy currently being trained (grad-enabled).
+per_token_logps = utils.get_per_token_logps(
+    model, prompt_completion_ids, attention_mask,
+    logits_to_keep=completion_ids.size(1)
+)
+
+# Per-token log probs under the frozen reference model — no grad needed.
+with torch.inference_mode():
+    ref_per_token_logps = utils.get_per_token_logps(
+        base_model, prompt_completion_ids, attention_mask,
+        logits_to_keep=completion_ids.size(1)
+    )
+
+# Schulman approximation: exp(r) - r - 1, always >= 0, smoother than log(p/q)
+log_ratio = ref_per_token_logps - per_token_logps
+kl = torch.exp(log_ratio) - log_ratio - 1
+
+# Importance-sampling ratio, weighted by the group-relative advantage
+ratio = torch.exp(per_token_logps - ref_per_token_logps)
+policy_objective = ratio * advantages.unsqueeze(1)
+
+# Maximize objective while penalizing KL drift; negate since optimizer minimizes
+per_token_loss = -(policy_objective - args.kl_weight_beta * kl)
+
+# Mask padding, normalize per-sequence by length, mean over the sampled group
+masked = per_token_loss * completion_mask
+loss = (masked.sum(dim=1) / completion_mask.sum(dim=1)).mean()</code></pre>
+
+        <p class="text-slate-400 mt-6 mb-2 font-medium">The bug the smoke test caught (a numpy-only check couldn't have found this — it's a real PyTorch dtype issue):</p>
+        <pre><code class="language-python">kl_sum = (kl * completion_mask).sum(dim=1).mean().item()
+
+# Before — crashed: "could not infer output dtype. Got: Long"
+"kl": kl_sum / completion_mask.sum(dim=1).mean().item()
+
+# After — matches response_length's existing .float() cast
+"kl": kl_sum / completion_mask.sum(dim=1).float().mean().item()</code></pre>
+      </div>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-5">🔍 Findings &amp; Challenges</h2>
+        <ul class="prose-lg text-slate-300 list-disc pl-6 space-y-3">
+          <li><strong class="text-white">The "ratio" here isn't textbook PPO's policy-vs-rollout-time ratio.</strong> Generation and the loss call happen back-to-back with no optimizer step in between, so it's really measuring drift from the (never-updated by default) frozen reference — in practice, "drift from initialization." That's the actual trust-region mechanism, not the unused <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">clamp_epsilon</code> PPO-clip.</li>
+          <li><strong class="text-white">Two-stage verification, since this dev machine can't run torch at all.</strong> First a pure-numpy reimplementation (identical policy/reference → KL=0, ratio=1; variable-length completions normalize correctly), <em>then</em> a real smoke test on the GPU box — which caught the dtype bug above that the numpy version structurally couldn't.</li>
+          <li><strong class="text-white">Found dead code while reviewing plots, not while writing code:</strong> <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">plotter.py</code> read <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">corr_advantage_length</code>/<code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">corr_advantage_kl</code> metrics the training loop never actually computed — the Advantage Correlations plot was silently flat-zero the whole run. Fixed before Task 3's runs needed it.</li>
+          <li><strong class="text-white">3 isolated single-round KL spikes</strong> (max 4.58) each self-corrected the very next round — investigated by cross-checking surrounding rounds rather than just flagging the spike, concluded these are transient bf16-precision outliers, not real divergence.</li>
+        </ul>
+      </div>
+
+      <div class="section-card rounded-xl p-8">
+        <h2 class="text-2xl font-bold text-white mb-5">✅ Outcomes &amp; Results</h2>
+        <div class="grid grid-cols-3 gap-4 mb-6">
+          <div class="stat-card rounded-lg p-5 text-center">
+            <div class="text-3xl font-extrabold text-emerald-400">1.7% → 38.5%</div>
+            <div class="text-slate-400 text-sm mt-1">Eval accuracy, step 0 → 900</div>
+          </div>
+          <div class="stat-card rounded-lg p-5 text-center">
+            <div class="text-3xl font-extrabold text-emerald-400">1:50:24</div>
+            <div class="text-slate-400 text-sm mt-1">Wall-clock, 1000 iters, 1×H100</div>
+          </div>
+          <div class="stat-card rounded-lg p-5 text-center">
+            <div class="text-3xl font-extrabold text-emerald-400">0</div>
+            <div class="text-slate-400 text-sm mt-1">Divergences / crashes</div>
+          </div>
+        </div>
+        <img src="./presentation_assets/task2_accuracy_curve.png" class="rounded-lg border border-slate-700 w-full" alt="Task 2 0.5B accuracy curve">
+        <p class="prose-lg text-slate-300 mt-4">Format rewards (strict/soft/xmlcount) show a clean S-curve — learned within the first ~15% of training. Correctness reward improves more gradually across the <em>entire</em> run, never fully plateauing. <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">reward_std</code> stayed in a healthy 1.0-1.5 band the whole run — never collapsed toward zero, confirming real gradient signal throughout.</p>
+      </div>
+    </section>
+
+    <!-- ============ TASK 3 ============ -->
+    <section id="task3" class="tab-panel">
+      <div class="flex items-center gap-4 mb-2">
+        <h1 class="text-4xl font-extrabold text-white">Task 3 — Scaling Laws</h1>
+        <span class="badge-done px-3 py-1 rounded-full text-sm font-medium">Done</span>
+      </div>
+      <p class="text-xl text-purple-400 font-medium mb-8">0.5B → 1.5B → 7B, including a real multi-GPU stretch goal.</p>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-4">📋 Task Summary</h2>
+        <p class="prose-lg text-slate-300">Trained three model sizes for 1000 GRPO iterations each on GSM8K: 0.5B and 1.5B on a single H100, and — as an optional stretch goal, revisited once real multi-GPU hardware became available — <strong class="text-white">7B via 2-way DDP on a rented 4×H100 NVL box</strong>. Each DDP rank owns a policy+reference GPU pair, reusing GRPO's existing two-model-copy structure instead of sharding a model with FSDP.</p>
+      </div>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-5">💻 Key Code — Multi-GPU DDP for 7B</h2>
+        <p class="text-slate-400 mb-2 font-medium">Each rank owns a policy+reference GPU pair; single-GPU codepath is fully preserved when not launched via torchrun:</p>
+        <p class="code-label text-sm text-slate-500 mb-1">main.py — __main__, distributed setup</p>
+        <pre><code class="language-python">world_size = int(os.environ.get("WORLD_SIZE", 1))
+rank = int(os.environ.get("RANK", 0))
+is_distributed = world_size > 1
+
+if is_distributed:
+    dist.init_process_group(backend="nccl")
+    policy_gpu = rank * 2
+    ref_gpu = rank * 2 + 1
+    torch.cuda.set_device(policy_gpu)
+    policy_device = f"cuda:{policy_gpu}"
+    ref_device = f"cuda:{ref_gpu}"
+else:
+    policy_device = ref_device = "cuda" if torch.cuda.is_available() else "cpu"
+
+policy_model.gradient_checkpointing_enable(
+    gradient_checkpointing_kwargs={"use_reentrant": False}
+)
+model = DDP(policy_model, device_ids=[policy_gpu]) if is_distributed else policy_model</code></pre>
+        <p class="text-slate-400 mt-6 mb-2 font-medium">Reference-model forward hops across GPUs (no-op when they share a device):</p>
+        <pre><code class="language-python">with torch.inference_mode():
+    ref_per_token_logps = utils.get_per_token_logps(
+        base_model,
+        prompt_completion_ids.to(base_model.device),
+        attention_mask.to(base_model.device),
+        logits_to_keep=completion_ids.size(1)
+    )
+    ref_per_token_logps = ref_per_token_logps.to(per_token_logps.device)</code></pre>
+      </div>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-5">🔍 Findings &amp; Challenges</h2>
+        <p class="text-purple-300 font-semibold mb-3 text-lg">1.5B's non-monotonic overtraining curve:</p>
+        <ul class="prose-lg text-slate-300 list-disc pl-6 space-y-3 mb-6">
+          <li>1.5B peaks at <strong class="text-white">72.5% by step 500</strong>, then <em>degrades</em> steadily to 55.4% by step 900 — while 0.5B's curve only ever climbs. Mean KL in the back half of 1.5B's run is ~2× the front half; the same <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">kl_weight_beta</code> tuned implicitly at 0.5B scale is a weaker relative constraint on a higher-capacity model.</li>
+        </ul>
+        <p class="text-purple-300 font-semibold mb-3 text-lg">Getting 7B to fit — four real OOM crashes, each independently diagnosed:</p>
+        <ul class="prose-lg text-slate-300 list-disc pl-6 space-y-3">
+          <li><strong class="text-white">Vocab-driven fixed cost:</strong> Qwen2's ~152k vocab makes the logits/log-softmax tensor an absolute-sized cost, invisible at 0.5B/1.5B, binding at 7B. Cut <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">num_chains</code> 16→8.</li>
+          <li><strong class="text-white">CUDA allocator fragmentation, not a leak</strong> — added memory telemetry (<code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">cuda_mem_allocated_gb</code>/<code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">cuda_mem_reserved_gb</code>) to the training log rather than keep guessing — this showed <em>allocated</em> flat while <em>reserved</em> ballooned 58→98GB. Fixed with <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">torch.cuda.empty_cache()</code> every round.</li>
+          <li><strong class="text-white">AdamW's lazy state allocation</strong> — the first <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">optimizer.step()</code> permanently allocates ~30GB, cutting headroom from ~45GB to ~17GB. Cut <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">num_chains</code> again, to 4.</li>
+          <li><strong class="text-white">Rare long-completion tail risk</strong> — memory spiked 76GB→91GB in a single round after 184 flat rounds. Capped <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">max_completion_length</code> 786→400.</li>
+        </ul>
+      </div>
+
+      <div class="section-card rounded-xl p-8">
+        <h2 class="text-2xl font-bold text-white mb-5">✅ Outcomes &amp; Results</h2>
+        <div class="grid grid-cols-3 gap-4 mb-6">
+          <div class="stat-card rounded-lg p-5 text-center">
+            <div class="text-3xl font-extrabold text-purple-400">38.5%</div>
+            <div class="text-slate-400 text-sm mt-1">0.5B peak accuracy</div>
+          </div>
+          <div class="stat-card rounded-lg p-5 text-center">
+            <div class="text-3xl font-extrabold text-purple-400">72.5%</div>
+            <div class="text-slate-400 text-sm mt-1">1.5B peak (step 500, then declines)</div>
+          </div>
+          <div class="stat-card rounded-lg p-5 text-center">
+            <div class="text-3xl font-extrabold text-purple-400">92.9%</div>
+            <div class="text-slate-400 text-sm mt-1">7B peak (step 900, no decline)</div>
+          </div>
+        </div>
+        <img src="./scaling_analysis_assets/eval_accuracy_comparison.png" class="rounded-lg border border-slate-700 w-full mb-6" alt="Eval accuracy comparison across 0.5B/1.5B/7B">
+        <img src="./scaling_analysis_assets/accuracy_vs_params.png" class="rounded-lg border border-slate-700 w-full mb-6" alt="Accuracy vs params log scale">
+        <p class="prose-lg text-slate-300">Genuinely counterintuitive finding: 7B is the <strong class="text-white">worst</strong> cost-per-accuracy-point of the three (≈$0.295/point) despite the highest absolute accuracy — 1.5B stopped at its peak is over 10× more cost-efficient. Published all three models to Hugging Face, including <a href="https://huggingface.co/npatel121/qwen2-7b-grpo-gsm8k" target="_blank" class="text-purple-400 underline">npatel121/qwen2-7b-grpo-gsm8k</a>.</p>
+      </div>
+    </section>
+
+    <!-- ============ TASK 4 ============ -->
+    <section id="task4" class="tab-panel">
+      <div class="flex items-center gap-4 mb-2">
+        <h1 class="text-4xl font-extrabold text-white">Task 4 — RL vs. SFT Efficiency</h1>
+        <span class="badge-done px-3 py-1 rounded-full text-sm font-medium">Done</span>
+      </div>
+      <p class="text-xl text-amber-400 font-medium mb-8">Stretch goal — a genuinely surprising result vs. the spec's own expectation.</p>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-4">📋 Task Summary</h2>
+        <p class="prose-lg text-slate-300">Generated a 1107-example gold SFT dataset via GPT-4o (92.2% yield from 1200 attempted), built <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">sft_train.py</code> to fine-tune <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">Qwen2-0.5B-Instruct</code> on subsets (100/250/500/1000 examples), and compared directly against the Task 2 GRPO baseline using the <em>exact same</em> evaluation code path.</p>
+      </div>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-5">💻 Key Code</h2>
+        <p class="text-slate-400 mb-2 font-medium">Reusing GRPO's own eval loop rather than reimplementing it — so any accuracy gap is attributable to the training method, not eval methodology:</p>
+        <p class="code-label text-sm text-slate-500 mb-1">sft_train.py</p>
+        <pre><code class="language-python">import main as grpo_main  # reusing eval_on_test_set/generate_completions
+
+def evaluate(model, tokenizer, test_loader, device, output_dir):
+    eval_args = SimpleNamespace(
+        max_prompt_length=256, max_completion_length=786,
+        num_chains=16, temperature=0.9, output_dir=output_dir, verbose=True,
+    )
+    grpo_main.train_loader = test_loader  # pre_prompt is shared across loader instances
+    eval_class = evaluator.GSM8kEvaluator()
+    _, accuracy = grpo_main.eval_on_test_set(
+        model, tokenizer, test_loader, eval_class, device, eval_args, round_num=0
+    )
+    return accuracy</code></pre>
+
+        <p class="text-slate-400 mt-6 mb-2 font-medium">Preventing eval-set leakage — SFT's gold-data sampler replicates the exact same seed used for GRPO's train/test split:</p>
+        <pre><code class="language-python"># Must match main.py's --seed default so build_gsm8k_dataloaders() reproduces the
+# identical train/test split -- otherwise a "train" question sampled for SFT could
+# actually be one of GRPO's held-out eval questions (data leakage).
+random.seed(args.seed)
+train_loader, test_loader = rl_datasets.build_gsm8k_dataloaders()</code></pre>
+      </div>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-5">🔍 Findings &amp; Challenges</h2>
+        <ul class="prose-lg text-slate-300 list-disc pl-6 space-y-3">
+          <li><strong class="text-white">First gold-data generation attempt failed badly</strong> — only 19% yield, and the script didn't log <em>why</em>. Added error logging first, which revealed the real cause: GPT-4o's 30k TPM rate limit combined with a zero-backoff retry loop. Fixed both (exponential backoff + error log), validated on a small batch, then reran the full 1200 successfully (92.2%).</li>
+          <li><strong class="text-white">Checked the surprising result programmatically before writing it up:</strong> confirmed <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">sft_acc.min() (40.0%) &gt; grpo_acc.max() (38.5%)</code> — the two accuracy ranges never overlap at all.</li>
+          <li><strong class="text-white">The spec's requested "N GRPO steps ≈ K SFT examples" equivalence doesn't exist in this data</strong> — reported an honest one-sided bound instead of extrapolating a speculative number from a short, noisy, non-monotonic GRPO series.</li>
+          <li><strong class="text-white">A dropped SSH connection during the sweep briefly looked like a failure</strong> (exit 255) — checked the actual remote process state before concluding anything broke; the work had in fact completed successfully before the disconnect.</li>
+        </ul>
+      </div>
+
+      <div class="section-card rounded-xl p-8">
+        <h2 class="text-2xl font-bold text-white mb-5">✅ Outcomes &amp; Results</h2>
+        <div class="grid grid-cols-5 gap-3 mb-6">
+          <div class="stat-card rounded-lg p-4 text-center">
+            <div class="text-2xl font-extrabold text-amber-400">38.5%</div>
+            <div class="text-slate-400 text-xs mt-1">GRPO, 1000 steps</div>
+          </div>
+          <div class="stat-card rounded-lg p-4 text-center">
+            <div class="text-2xl font-extrabold text-amber-400">40.0%</div>
+            <div class="text-slate-400 text-xs mt-1">SFT, 100 ex</div>
+          </div>
+          <div class="stat-card rounded-lg p-4 text-center">
+            <div class="text-2xl font-extrabold text-amber-400">41.4%</div>
+            <div class="text-slate-400 text-xs mt-1">SFT, 250 ex</div>
+          </div>
+          <div class="stat-card rounded-lg p-4 text-center">
+            <div class="text-2xl font-extrabold text-amber-400">43.1%</div>
+            <div class="text-slate-400 text-xs mt-1">SFT, 500 ex</div>
+          </div>
+          <div class="stat-card rounded-lg p-4 text-center">
+            <div class="text-2xl font-extrabold text-amber-400">44.4%</div>
+            <div class="text-slate-400 text-xs mt-1">SFT, 1000 ex</div>
+          </div>
+        </div>
+        <img src="./rl_vs_sft_assets/grpo_vs_sft_overlay.png" class="rounded-lg border border-slate-700 w-full mb-6" alt="GRPO vs SFT overlay">
+        <p class="prose-lg text-slate-300"><strong class="text-white">SFT's worst configuration beat GRPO's best</strong> — directly contradicting the spec's stated expectation. Most likely explanation: this is partly a knowledge-distillation comparison (GPT-4o teacher) vs. GRPO discovering reasoning from a sparse self-generated signal. Caveat that matters: Task 3's 1.5B GRPO run peaked at 72.5%, well above SFT's 44.4% ceiling here — this finding is scale-specific, not general.</p>
+      </div>
+    </section>
+
+    <!-- ============ TASK 5 ============ -->
+    <section id="task5" class="tab-panel">
+      <div class="flex items-center gap-4 mb-2">
+        <h1 class="text-4xl font-extrabold text-white">Task 5 — LLM-as-a-Judge for Creative Writing</h1>
+        <span class="badge-done px-3 py-1 rounded-full text-sm font-medium">Done</span>
+      </div>
+      <p class="text-xl text-rose-400 font-medium mb-8">Extension goal — a non-verifiable reward, and a textbook case of reward hacking.</p>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-4">📋 Task Summary</h2>
+        <p class="prose-lg text-slate-300">Built a 72-prompt creative-writing dataset and a <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">CreativeWritingEvaluator</code> using GPT-4o-mini as judge. The critical design risk (per the spec): LLM judges tend to give uniformly high scores, which collapses <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">reward_std</code> toward zero and kills GRPO's gradient signal entirely.</p>
+      </div>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-5">💻 Key Code</h2>
+        <p class="text-slate-400 mb-2 font-medium">Making variance collapse <em>structurally impossible</em> — reward is a function of relative rank, not absolute score, which the judge is also asked for but only as a diagnostic:</p>
+        <p class="code-label text-sm text-slate-500 mb-1">evaluator.py — CreativeWritingEvaluator</p>
+        <pre><code class="language-python"># rank position -> reward, evenly spaced across [0, 1]; rank[0] is best.
+rank_reward_by_completion_num = {
+    completion_num: (n - 1 - position) / max(n - 1, 1)
+    for position, completion_num in enumerate(ranking)
+}
+rank_rewards = [rank_reward_by_completion_num[i + 1] for i in range(n)]
+# Kept diagnostic-only -- NEVER used as the training reward:
+absolute_scores = [abs_scores.get(i + 1, 3.0) for i in range(n)]</code></pre>
+
+        <p class="text-slate-400 mt-6 mb-2 font-medium">Defensive parsing — reject rather than guess if the judge's ranking isn't a valid permutation:</p>
+        <pre><code class="language-python">ranking = [int(x.strip()) for x in rank_match.group(1).split(",") if x.strip()]
+if sorted(ranking) != list(range(1, n + 1)):
+    return None  # not a valid permutation -- reject outright, don't guess</code></pre>
+      </div>
+
+      <div class="section-card rounded-xl p-8 mb-8">
+        <h2 class="text-2xl font-bold text-white mb-5">🔍 Findings &amp; Challenges</h2>
+        <ul class="prose-lg text-slate-300 list-disc pl-6 space-y-3">
+          <li><strong class="text-white">Verified the variance-collapse fix directly, not just in theory:</strong> fed the parser a synthetic judge response with uniform 5/5/5 absolute scores — the rank-derived rewards still came out fully spread.</li>
+          <li><strong class="text-white">A structural surprise found only by running it:</strong> for fixed <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">num_chains=16</code>, the rank-derived reward set is <em>always</em> the same fixed multiset — its mean and std are mathematically constant every round, regardless of how clearly the judge distinguished quality. <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">reward_std</code> — the exact metric the spec asks to ground the write-up in — turned out to be uninformative for this design. <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">judge_absolute_score</code> (deliberately unused as the reward) was the metric that actually mattered.</li>
+          <li><strong class="text-white">A generic bug crashed the first live run:</strong> <code class="code-label text-base bg-slate-800 px-1.5 py-0.5 rounded">write_generation_log</code> hardcoded GSM8K's specific reward-breakdown key names — broke the moment a different evaluator returned different keys. Fixed to iterate whatever keys exist dynamically.</li>
+          <li><strong class="text-white">Stability was a mixed picture, not simply better/worse than GSM8K:</strong> max KL only 0.023 (vs. GSM8K's 4.58 spikes) — but where GSM8K's spikes were sharp and self-correcting, this run's KL crept up steadily and never came back down. <strong class="text-white">A verifiable reward fails loudly; an LLM-judge reward can fail quietly.</strong></li>
+        </ul>
+      </div>
+
+      <div class="section-card rounded-xl p-8">
+        <h2 class="text-2xl font-bold text-white mb-5">✅ Outcomes &amp; Results</h2>
+        <div class="grid grid-cols-3 gap-4 mb-6">
+          <div class="stat-card rounded-lg p-5 text-center">
+            <div class="text-3xl font-extrabold text-rose-400">+0.04</div>
+            <div class="text-slate-400 text-sm mt-1">Judge score change over 200 steps (noise)</div>
+          </div>
+          <div class="stat-card rounded-lg p-5 text-center">
+            <div class="text-3xl font-extrabold text-rose-400">+65%</div>
+            <div class="text-slate-400 text-sm mt-1">Response length growth, same period</div>
+          </div>
+          <div class="stat-card rounded-lg p-5 text-center">
+            <div class="text-3xl font-extrabold text-rose-400">27:27</div>
+            <div class="text-slate-400 text-sm mt-1">Wall-clock, 200 iterations</div>
+          </div>
+        </div>
+        <img src="./presentation_assets/task5_reward_hacking.png" class="rounded-lg border border-slate-700 w-full mb-6" alt="Reward hacking: response length up, quality flat">
+        <p class="prose-lg text-slate-300">The textbook reward-hacking signature: a metric the policy could directly control (length) drifted hard, while judged quality didn't move. Confirmed qualitatively too — late-stage generations largely restated the same idea across 3-4 paragraphs, recycling near-identical stock phrases across <em>different</em> prompts, both cut off mid-sentence by the completion-length cap.</p>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  hljs.highlightAll();
+
+  const navlinks = document.querySelectorAll('.navlink');
+  const panels = document.querySelectorAll('.tab-panel');
+
+  function showTab(tabId) {
+    panels.forEach(p => p.classList.toggle('active', p.id === tabId));
+    navlinks.forEach(l => l.classList.toggle('active', l.dataset.tab === tabId));
+    document.querySelector('main').scrollTo({ top: 0, behavior: 'instant' });
+    window.location.hash = tabId;
+  }
+
+  navlinks.forEach(link => {
+    link.addEventListener('click', () => showTab(link.dataset.tab));
+  });
+
+  // Support deep-linking / reload-to-same-tab
+  const initial = window.location.hash ? window.location.hash.slice(1) : 'overview';
+  if (document.getElementById(initial)) showTab(initial);
+
+  // Keyboard nav: left/right arrows step through tabs, handy while presenting
+  const order = ['overview','task1','task2','task3','task4','task5'];
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+    const current = order.indexOf(document.querySelector('.tab-panel.active').id);
+    if (e.key === 'ArrowRight' && current < order.length - 1) showTab(order[current + 1]);
+    if (e.key === 'ArrowLeft' && current > 0) showTab(order[current - 1]);
+  });
+</script>
+
+</body>
+</html>

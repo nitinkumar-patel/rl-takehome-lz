@@ -1,0 +1,37 @@
+[project]
+name = "grpo-lite"
+version = "0.1.0"
+description = "Lightweight GRPO (Group Relative Policy Optimization) RLHF training framework for GSM8K math reasoning"
+requires-python = ">=3.11"
+dependencies = [
+    "accelerate>=1.14.0",
+    "datasets>=5.0.0",
+    "flash-attn==2.7.4.post1; sys_platform == 'linux'",
+    "numpy>=2.4.6",
+    "torch==2.5.1; sys_platform == 'linux'",
+    "tqdm>=4.68.3",
+    "transformers==4.48.2",
+]
+
+[tool.uv]
+# Only torch/flash-attn are actually CUDA/Linux-only (marked above) -- everything else
+# (datasets, transformers, accelerate, numpy, tqdm) has cross-platform wheels, so this dev
+# laptop can run non-GPU scripts (e.g. Task 4's SFT gold-data generation) directly too.
+environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
+
+[tool.uv.sources]
+# Matched to torch==2.5.1 (cp311, pre-cxx11 ABI to match official PyPI torch wheels).
+# Generic cu12 build; runs fine via NVIDIA driver forward-compatibility on any CUDA 12.x+ driver.
+# Verified to exist via the GitHub releases API before pinning (not guessed).
+flash-attn = { url = "https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/flash_attn-2.7.4.post1%2Bcu12torch2.5cxx11abiFALSE-cp311-cp311-linux_x86_64.whl" }
+
+[dependency-groups]
+plot = [
+    "matplotlib>=3.11.0",
+]
+sft = [
+    "openai>=2.44.0",
+]

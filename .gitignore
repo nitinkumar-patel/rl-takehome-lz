@@ -1,0 +1,16 @@
+__pycache__/
+.DS_Store
+.env
+vast_ai
+vast_ai.pub
+.venv/
+.vscode/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+PLAN.md
+output/
+SPEC/*
